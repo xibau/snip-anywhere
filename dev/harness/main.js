@@ -17,7 +17,7 @@ const PLUGIN_ID = "snip-anywhere";
 const FIXTURES = "Snip test";
 const MARKER = `${FIXTURES}/.snip-fixture`;
 const BUTTON = "Snip a region";
-const CHECKS = ["buttons", "web", "zoom", "pdf", "note", "graph", "reading", "noTarget", "attachment", "chip", "cancel", "line", "format", "popout", "settings"];
+const CHECKS = ["buttons", "web", "zoom", "pdf", "note", "graph", "reading", "noTarget", "copyOnly", "attachment", "chip", "cancel", "line", "format", "popout", "settings"];
 
 const RED = [255, 0, 0];
 const GREEN = [0, 255, 0];
@@ -164,7 +164,7 @@ module.exports = class SnipDevHarness extends Plugin {
 	}
 
 	defaultSettings() {
-		return { storage: "inline", format: "webp", quality: 0.9, resolution: "screen", caption: true, fold: true, lineWidth: 2, lineStyle: "dashed", lineColor: "accent", customColor: "#ff3b30" };
+		return { storage: "inline", format: "webp", quality: 0.9, resolution: "screen", autoInsert: true, caption: true, fold: true, lineWidth: 2, lineStyle: "dashed", lineColor: "accent", customColor: "#ff3b30" };
 	}
 
 	// ---- Checks ------------------------------------------------------------------------------
@@ -391,6 +391,27 @@ module.exports = class SnipDevHarness extends Plugin {
 			notice: r.notice.startsWith("Snip copied") && r.notice.includes("Open a note and paste it there"),
 			clipboard: /^!\[snip\|\d+\]\(data:image\/webp;base64,[^)]+\)\nSource: /.test(r.copied),
 			noNoteChanged: JSON.stringify(texts) === JSON.stringify(textsAfter),
+		};
+		r.pass = Object.values(r.checks).every(Boolean);
+		return r;
+	}
+
+	/** With autoInsert off, a snip is only copied even when a target note is open. */
+	async copyOnly() {
+		const r = (this.partial = {});
+		await this.resetFixtures("copyOnly");
+		const target = await this.openNote("Target.md");
+		const web = await this.openWeb();
+		this.focus(target);
+		const before = await this.read(`${this.base}/Target.md`);
+		this.plugin.settings.autoInsert = false;
+		r.notice = await this.snip(web, this.region(this.webview(web), 0.1, 0.1, 0.3, 0.3), "copyonly-drag");
+		r.copied = clipboard.readText();
+		r.noteUnchanged = (await this.read(`${this.base}/Target.md`)) === before;
+		r.checks = {
+			notice: /^Snip copied \(\d+(\.\d+)? (B|KB|MB)\)\.$/.test(r.notice),
+			clipboard: /^!\[snip\|\d+\]\(data:image\/webp;base64,[^)]+\)\nSource: /.test(r.copied),
+			noteUnchanged: r.noteUnchanged,
 		};
 		r.pass = Object.values(r.checks).every(Boolean);
 		return r;
@@ -722,7 +743,7 @@ module.exports = class SnipDevHarness extends Plugin {
 		}
 		r.opened = opened;
 		setting.close();
-		const expected = ["Where to store snips", "Image format", "Quality", "Resolution", "Link to the source", "Collapse image data in the editor", "Line thickness", "Line style", "Line color", "Support Snip Anywhere"];
+		const expected = ["Where to store snips", "Image format", "Quality", "Resolution", "Insert into last note", "Link to the source", "Collapse image data in the editor", "Line thickness", "Line style", "Line color", "Support Snip Anywhere"];
 		r.checks = {
 			allSettings: expected.every((name) => r.names.includes(name)),
 			customColorHidden: !r.names.includes("Custom color"),

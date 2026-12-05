@@ -165,10 +165,13 @@ export default class SnipAnywherePlugin extends Plugin {
 		try {
 			const source = sourceOf(view, region);
 			const dataUri = await captureRegion(view.contentEl.ownerDocument, region, this.settings);
-			const target = this.targetNote(leaf);
+			const target = this.settings.autoInsert ? this.targetNote(leaf) : null;
 			const width = Math.max(1, Math.round(region.width));
 			const caption = this.settings.caption ? this.caption(source, target?.file?.path ?? "") : null;
 			const size = formatBytes(dataUriBytes(dataUri));
+			const copiedNotice = this.settings.autoInsert
+				? `Snip copied (${size}). Open a note and paste it there.`
+				: `Snip copied (${size}).`;
 
 			if (this.settings.storage === "attachment") {
 				if (!target?.file) {
@@ -185,7 +188,7 @@ export default class SnipAnywherePlugin extends Plugin {
 						file: null,
 						saving: false,
 					};
-					new Notice(`Snip copied (${size}). Open a note and paste it there.`);
+					new Notice(copiedNotice);
 					return;
 				}
 				this.pendingSnip = null;
@@ -203,7 +206,7 @@ export default class SnipAnywherePlugin extends Plugin {
 			const text = snipMarkdown(dataUri, width, caption);
 			await copyText(text);
 			if (!target?.file) {
-				new Notice(`Snip copied (${size}). Open a note and paste it there.`);
+				new Notice(copiedNotice);
 				return;
 			}
 			await this.insert(target, text);

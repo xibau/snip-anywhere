@@ -13,6 +13,8 @@ export interface SnipSettings {
 	quality: number;
 	/** "screen" keeps every screen pixel (sharp on high-DPI displays); "standard" stores one pixel per CSS pixel. */
 	resolution: "screen" | "standard";
+	/** When on, snips are inserted into the most recently worked-in note as well as copied. */
+	autoInsert: boolean;
 	caption: boolean;
 	fold: boolean;
 	/** The line around the area being dragged, in CSS pixels (1–10). */
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: SnipSettings = {
 	format: "webp",
 	quality: 0.9,
 	resolution: "screen",
+	autoInsert: true,
 	caption: true,
 	fold: true,
 	lineWidth: 2,
@@ -104,6 +107,11 @@ export class SnipSettingTab extends PluginSettingTab {
 							options: { screen: "Screen pixels", standard: "Standard" },
 							defaultValue: DEFAULT_SETTINGS.resolution,
 						},
+					},
+					{
+						name: "Insert into last note",
+						desc: "Automatically inserts each snip into the note you most recently worked in. Turn off to only copy snips to the clipboard.",
+						control: { type: "toggle", key: "autoInsert", defaultValue: DEFAULT_SETTINGS.autoInsert },
 					},
 					{
 						name: "Link to the source",

@@ -14,7 +14,7 @@ if (!vaultArg) {
 	process.exit(1);
 }
 const vault = resolve(vaultArg);
-const checks = requested.length > 0 ? requested : ["buttons", "web", "zoom", "pdf", "note", "graph", "reading", "noTarget", "attachment", "chip", "cancel", "line", "format", "popout", "settings"];
+const checks = requested.length > 0 ? requested : ["buttons", "web", "zoom", "pdf", "note", "graph", "reading", "noTarget", "copyOnly", "attachment", "chip", "cancel", "line", "format", "popout", "settings"];
 const config = join(vault, ".obsidian");
 if (!existsSync(config)) {
 	console.error(`No .obsidian folder in ${vault}.`);

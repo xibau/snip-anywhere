@@ -41,6 +41,7 @@ Because the image lives in the note, the note shows it anywhere, with or without
 | Image format | WebP | WebP is the smallest. PNG is lossless but several times larger. JPEG is also available. |
 | Quality | 90% | For WebP and JPEG. |
 | Resolution | Screen pixels | **Standard** stores one pixel per on-screen point, about a quarter of the data on high-resolution displays. |
+| Insert into last note | On | Turn off to only copy snips to the clipboard instead of inserting them into the last note. |
 | Link to the source | On | The `Source:` line under each snip. |
 | Collapse image data in the editor | On | The chip. Turn it off to see the raw text. |
 | Line thickness | 2 px | The line around the area you drag, 1–10 px. It sits just outside the area, so it never appears in the snip. |
