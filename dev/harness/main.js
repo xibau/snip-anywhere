@@ -423,7 +423,7 @@ module.exports = class SnipDevHarness extends Plugin {
 		await this.resetFixtures("attachment");
 		const created = [];
 		const onCreate = this.app.vault.on("create", (file) => {
-			if (file.extension && file.basename?.startsWith("snip-")) created.push(file);
+			if (file.extension === "webp") created.push(file);
 		});
 		try {
 			// Part 1: with a target note open, saves immediately and inserts an attachment embed.
@@ -458,15 +458,19 @@ module.exports = class SnipDevHarness extends Plugin {
 			await this.waitFor(() => (created.length > countBeforeDeferred ? created[created.length - 1] : null), 5000, "deferred attachment");
 			await sleep(400);
 			r.afterPasteText = target2.view.editor.getValue();
-			r.createdOnPaste = created.length - countBeforeDeferred;
+			r.createdOnPaste = created.slice(countBeforeDeferred).map((f) => f.path);
 
 			r.checks = {
 				insertNotice: r.insertNotice.startsWith("Snip added to “Target”"),
-				insertSavedFile: r.createdOnInsert.length === 1 && r.createdOnInsert[0].endsWith(".webp"),
-				insertEmbedNoDataUri: !r.insertText.includes("data:image/") && /snip-\d+\.webp/.test(r.insertText),
-				clipboardHasEmbed: !r.insertClipboard.includes("data:image/") && /snip-\d+\.webp/.test(r.insertClipboard),
+				insertSavedFile: r.createdOnInsert.length === 1 && r.createdOnInsert[0].endsWith(`${PAGE_TITLE}.webp`),
+				insertEmbedNoDataUri: !r.insertText.includes("data:image/") && r.insertText.includes(`${PAGE_TITLE}.webp`),
+				clipboardHasEmbed: !r.insertClipboard.includes("data:image/") && r.insertClipboard.includes(`${PAGE_TITLE}.webp`),
 				deferredNoOrphan: r.createdBeforePaste === 0 && r.deferredNotice.startsWith("Snip copied"),
-				deferredSavedOnPaste: pasteEvt.defaultPrevented && r.createdOnPaste === 1 && !r.afterPasteText.includes("data:image/"),
+				deferredSavedOnPaste:
+					pasteEvt.defaultPrevented &&
+					r.createdOnPaste.length === 1 &&
+					r.createdOnPaste[0].endsWith(`${PAGE_TITLE}_1.webp`) &&
+					!r.afterPasteText.includes("data:image/"),
 			};
 			r.pass = Object.values(r.checks).every(Boolean);
 			return r;

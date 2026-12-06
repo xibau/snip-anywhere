@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	asEmbed,
+	attachmentPath,
 	base64Payload,
 	dataUriBytes,
 	findDataUris,
@@ -8,8 +9,9 @@ import {
 	mostOverlapping,
 	onOwnLines,
 	portableEmbed,
+	sanitizeFilename,
+	snipBaseName,
 	snipBlock,
-	snipFilename,
 	snipMarkdown,
 	webLink,
 } from "../src/format";
@@ -99,12 +101,53 @@ describe("base64Payload", () => {
 	});
 });
 
-describe("snipFilename", () => {
-	it("uses a timestamp and maps jpeg to .jpg while keeping webp and png", () => {
-		const date = new Date(2026, 0, 5, 9, 4, 7);
-		expect(snipFilename("webp", date)).toBe("snip-20260105090407.webp");
-		expect(snipFilename("png", date)).toBe("snip-20260105090407.png");
-		expect(snipFilename("jpeg", date)).toBe("snip-20260105090407.jpg");
+describe("sanitizeFilename", () => {
+	it("strips invalid filename and link characters and trims spaces and dots", () => {
+		expect(sanitizeFilename("  Cell: [biology] / #1?  ")).toBe("Cell biology 1");
+		expect(sanitizeFilename("...hidden...")).toBe("hidden");
+		expect(sanitizeFilename("CON")).toBe("snip");
+		expect(sanitizeFilename("///")).toBe("snip");
+	});
+
+	it("truncates long titles cleanly", () => {
+		const long = "a".repeat(100);
+		expect(sanitizeFilename(long)).toHaveLength(80);
+	});
+});
+
+describe("snipBaseName", () => {
+	it("names PDFs with document name and page number", () => {
+		expect(snipBaseName({ name: "Concepts-Biology", page: "71" })).toBe("Concepts-Biology_p71");
+	});
+
+	it("names notes and other files after the document", () => {
+		expect(snipBaseName({ name: "Source note" })).toBe("Source note");
+	});
+
+	it("names web snips after the page title or hostname fallback", () => {
+		expect(snipBaseName({ url: "https://en.wikipedia.org/wiki/Cell", title: "Cell - Wikipedia" })).toBe(
+			"Cell - Wikipedia",
+		);
+		expect(snipBaseName({ url: "https://en.wikipedia.org/wiki/Cell", title: "   " })).toBe("en.wikipedia.org");
+	});
+
+	it("falls back to snip when there is no source", () => {
+		expect(snipBaseName(null)).toBe("snip");
+	});
+});
+
+describe("attachmentPath", () => {
+	it("appends _1, _2 for multiples and maps jpeg to .jpg", () => {
+		expect(attachmentPath("attachments", "Concepts-Biology_p71", "webp", 0)).toBe(
+			"attachments/Concepts-Biology_p71.webp",
+		);
+		expect(attachmentPath("attachments", "Concepts-Biology_p71", "webp", 1)).toBe(
+			"attachments/Concepts-Biology_p71_1.webp",
+		);
+		expect(attachmentPath("attachments", "Concepts-Biology_p71", "png", 2)).toBe(
+			"attachments/Concepts-Biology_p71_2.png",
+		);
+		expect(attachmentPath("", "Source note", "jpeg", 0)).toBe("Source note.jpg");
 	});
 });
 

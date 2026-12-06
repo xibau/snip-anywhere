@@ -5,6 +5,7 @@ import {
 	ItemView,
 	MarkdownView,
 	Notice,
+	normalizePath,
 	Plugin,
 	type TFile,
 	type View,
@@ -14,14 +15,16 @@ import { captureRegion, copyText } from "./capture";
 import { foldImageData } from "./fold";
 import {
 	asEmbed,
+	attachmentPath,
 	base64Payload,
 	dataUriBytes,
 	formatBytes,
 	onOwnLines,
 	portableEmbed,
 	type SnipFormat,
+	type SnipNameSource,
+	snipBaseName,
 	snipBlock,
-	snipFilename,
 	snipMarkdown,
 	webLink,
 } from "./format";
@@ -42,6 +45,13 @@ interface PendingSnip {
 	clipboardText: string;
 	file: TFile | null;
 	saving: boolean;
+}
+
+function nameSourceOf(source: SnipSource | null): SnipNameSource | null {
+	if (!source) return null;
+	if ("url" in source) return source;
+	const page = /^#page=(\d+)$/.exec(source.subpath)?.[1];
+	return { name: source.file.basename, page };
 }
 
 export default class SnipAnywherePlugin extends Plugin {
@@ -192,7 +202,7 @@ export default class SnipAnywherePlugin extends Plugin {
 					return;
 				}
 				this.pendingSnip = null;
-				const file = await this.saveAttachment(dataUri, this.settings.format, target.file.path);
+				const file = await this.saveAttachment(dataUri, this.settings.format, target.file.path, source);
 				const embed = this.attachmentEmbed(file, target.file.path, width);
 				const noteText = snipBlock(embed, caption);
 				const clipEmbed = portableEmbed(embed, this.app.metadataCache.fileToLinktext(file, ""), file.path, width);
@@ -217,9 +227,32 @@ export default class SnipAnywherePlugin extends Plugin {
 	}
 
 	/** Saves a captured data URI as a binary file in Obsidian's configured attachment location. */
-	private async saveAttachment(dataUri: string, format: SnipFormat, notePath: string): Promise<TFile> {
-		const path = await this.app.fileManager.getAvailablePathForAttachment(snipFilename(format), notePath);
+	private async saveAttachment(
+		dataUri: string,
+		format: SnipFormat,
+		notePath: string,
+		source: SnipSource | null,
+	): Promise<TFile> {
+		const base = snipBaseName(nameSourceOf(source));
+		// Let Obsidian resolve the attachment folder (and create it if missing) from user settings.
+		const probe = await this.app.fileManager.getAvailablePathForAttachment(
+			attachmentPath("", base, format, 0),
+			notePath,
+		);
+		const slash = probe.lastIndexOf("/");
+		const dir = slash === -1 ? "" : probe.slice(0, slash);
+		const path = await this.uniqueAttachmentPath(dir, base, format);
 		return this.app.vault.createBinary(path, base64ToArrayBuffer(base64Payload(dataUri)));
+	}
+
+	/** Picks `<base>.<ext>`, then `<base>_1.<ext>`, `<base>_2.<ext>`, … inside `dir`. */
+	private async uniqueAttachmentPath(dir: string, base: string, format: SnipFormat): Promise<string> {
+		for (let i = 0; ; i++) {
+			const candidate = normalizePath(attachmentPath(dir, base, format, i));
+			if (!this.app.vault.getAbstractFileByPath(candidate) && !(await this.app.vault.adapter.exists(candidate))) {
+				return candidate;
+			}
+		}
 	}
 
 	/** Generates an image embed link sized to `width` using Obsidian's link preferences. */
@@ -234,7 +267,7 @@ export default class SnipAnywherePlugin extends Plugin {
 		try {
 			let file = pending.file ? this.app.vault.getFileByPath(pending.file.path) : null;
 			if (!file) {
-				file = await this.saveAttachment(pending.dataUri, pending.format, notePath);
+				file = await this.saveAttachment(pending.dataUri, pending.format, notePath, pending.source);
 				pending.file = file;
 			}
 			const embed = this.attachmentEmbed(file, notePath, pending.width);
